@@ -10,40 +10,33 @@ use crate::{
     },
     error::{BatchError, Result},
     repo::batch_process_target::BatchProcessTargetRepo,
-    utils::date,
+    utils::date::{self, WorkDate},
 };
-
-static MONTH_FIRST_DAY: [u32; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-pub fn resolve_base_date_month_batch() -> NaiveDate {
-    let now = date::get_local_now_with_native();
-    let days = now.day();
-    if MONTH_FIRST_DAY.contains(&days) {
-        now.checked_sub_months(date::ONE_MONTH)
-            .expect("checked sub months failed")
-            .date()
-    } else {
-        now.date()
-    }
-}
 
 pub struct WorkdateService<R>
 where
     R: BatchProcessTargetRepo,
 {
     repo: Arc<R>,
-    base_date: NaiveDate,
+    base_date: WorkDate,
 }
 
 impl<R> WorkdateService<R>
 where
     R: BatchProcessTargetRepo,
 {
-    pub fn new(repo: Arc<R>, base_date: NaiveDate) -> Self {
+    pub fn new_from_base_date(repo: Arc<R>, base_date: WorkDate) -> Self {
         Self { repo, base_date }
     }
 
-    pub fn base_date(&self) -> &NaiveDate {
+    pub fn new(repo: Arc<R>) -> Self {
+        Self {
+            repo,
+            base_date: date::WorkDate::resolve_base_date_month_batch(),
+        }
+    }
+
+    pub fn base_date(&self) -> &WorkDate {
         &self.base_date
     }
 
@@ -75,7 +68,7 @@ where
                     year,
                     month,
                     consts::BatchStatus::Running,
-                    date::get_local_now_with_native(),
+                    date::get_local_now_with_native_datetime(),
                 );
                 self.repo.save(target.clone()).await?;
                 Ok(target.into())
@@ -91,7 +84,7 @@ where
         );
         let update_dto = UpdateBatchProcessTarget {
             status: consts::BatchStatus::Succeeded,
-            finished_at: date::get_local_now_with_native(),
+            finished_at: date::get_local_now_with_native_datetime(),
             error_message: None,
         };
         Ok(self
@@ -100,8 +93,9 @@ where
             .await?)
     }
 
-    fn first_day_of_target_month(year: i32, month: u32) -> Result<NaiveDate> {
+    fn first_day_of_target_month(year: i32, month: u32) -> Result<WorkDate> {
         NaiveDate::from_ymd_opt(year, month, 1)
+            .map(|nd| nd.into())
             .ok_or_else(|| BatchError::InvalidTargetMonth { year, month })
     }
 }
@@ -223,8 +217,10 @@ mod test {
         }
     }
 
-    fn create_native_date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).expect("naivedate fail")
+    fn create_native_date(year: i32, month: u32, day: u32) -> WorkDate {
+        NaiveDate::from_ymd_opt(year, month, day)
+            .expect("naivedate fail")
+            .into()
     }
 
     const TEST_JOB: &str = "TestJob";
@@ -234,7 +230,7 @@ mod test {
         let repo = Arc::new(InMemoryBatchProcessTargetRepo::empty());
 
         let base_date = create_native_date(2026, 5, 1);
-        let mut service = WorkdateService::new(repo.clone(), base_date);
+        let mut service = WorkdateService::new_from_base_date(repo.clone(), base_date);
 
         let result = service.resolve_batch_process_target(TEST_JOB).await;
         let dto = result.unwrap();
@@ -261,7 +257,7 @@ mod test {
         ));
 
         let base_date = create_native_date(2026, 5, 1);
-        let mut service = WorkdateService::new(repo.clone(), base_date);
+        let mut service = WorkdateService::new_from_base_date(repo.clone(), base_date);
 
         let result = service.resolve_batch_process_target(TEST_JOB).await;
         let dto = result.unwrap();
@@ -295,7 +291,7 @@ mod test {
         ));
 
         let base_date = create_native_date(2026, 5, 1);
-        let mut service = WorkdateService::new(repo.clone(), base_date);
+        let mut service = WorkdateService::new_from_base_date(repo.clone(), base_date);
 
         let result = service.resolve_batch_process_target(TEST_JOB).await;
         match result {
@@ -321,7 +317,7 @@ mod test {
         let repo = Arc::new(InMemoryBatchProcessTargetRepo::empty());
 
         let base_date = create_native_date(2026, 5, 1);
-        let service = WorkdateService::new(repo.clone(), base_date);
+        let service = WorkdateService::new_from_base_date(repo.clone(), base_date);
 
         let result = service.mark_as_success(TEST_JOB).await;
         assert!(result.is_ok());

@@ -1,8 +1,9 @@
 pub mod consts;
-pub mod db;
 pub mod dto;
-pub mod entity;
 pub mod error;
+pub mod log;
+pub mod utils;
+
+pub mod entity;
 pub mod repo;
 pub mod service;
-pub mod utils;

@@ -1,8 +1,9 @@
 use std::sync::Once;
 
 use batch_core::{
-    db::DbPostgres,
     dto::batch_process_target::{InsertBatchProcessTarget, WhereBatchProcessTarget},
+    repo::db::DbPostgres,
+    utils::date::WorkDate,
 };
 use chrono::NaiveDate;
 static INIT: Once = Once::new();
@@ -73,6 +74,8 @@ pub async fn count_by_batch_process_target_key(
     .expect("カウント失敗")
 }
 
-pub fn create_native_date(year: i32, month: u32, day: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(year, month, day).expect("naivedate fail")
+pub fn create_native_date(year: i32, month: u32, day: u32) -> WorkDate {
+    NaiveDate::from_ymd_opt(year, month, day)
+        .expect("naivedate fail")
+        .into()
 }

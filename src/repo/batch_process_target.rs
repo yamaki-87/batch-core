@@ -1,9 +1,9 @@
-use crate::db::DbPostgres;
 use crate::dto::batch_process_target::{
     InsertBatchProcessTarget, UpdateBatchProcessTarget, WhereBatchProcessTarget,
 };
 use crate::entity::batch_process_target::BatchProcessTarget;
 use crate::error::Result;
+use crate::repo::db::DbPostgres;
 
 pub trait BatchProcessTargetRepo {
     async fn find_by_name_and_year_and_month(
