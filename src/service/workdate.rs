@@ -13,6 +13,20 @@ use crate::{
     utils::date,
 };
 
+static MONTH_FIRST_DAY: [u32; 10] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+pub fn resolve_base_date_month_batch() -> NaiveDate {
+    let now = date::get_local_now_with_native();
+    let days = now.day();
+    if MONTH_FIRST_DAY.contains(&days) {
+        now.checked_sub_months(date::ONE_MONTH)
+            .expect("checked sub months failed")
+            .date()
+    } else {
+        now.date()
+    }
+}
+
 pub struct WorkdateService<R>
 where
     R: BatchProcessTargetRepo,
